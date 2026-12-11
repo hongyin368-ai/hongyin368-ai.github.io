@@ -11,6 +11,10 @@
   body{
     font-family:"Songti SC","Noto Serif SC",Georgia,"Times New Roman",serif;
     -webkit-tap-highlight-color:transparent;
+    background:
+      radial-gradient(120% 70% at 50% 100%,rgba(30,70,140,.22),transparent 60%),
+      radial-gradient(100% 60% at 50% 0%,rgba(90,80,50,.18),transparent 65%),
+      #04060d;
   }
   #stage{display:block;position:fixed;inset:0;cursor:grab}
   #stage.dragging{cursor:grabbing}
@@ -69,19 +73,21 @@
   "use strict";
 
   var cvs = document.getElementById("stage");
-  var ctx = cvs.getContext("2d", { alpha: false });
+  var ctx = cvs.getContext("2d");
   var W = 0, H = 0, DPR = 1, FOCAL = 1400;
 
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
     W = window.innerWidth;
     H = window.innerHeight;
+    var maxPx = 4200000;
+    while (W * H * DPR * DPR > maxPx && DPR > 1) DPR = Math.max(1, DPR - 0.25);
     cvs.width = Math.floor(W * DPR);
     cvs.height = Math.floor(H * DPR);
     cvs.style.width = W + "px";
     cvs.style.height = H + "px";
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    FOCAL = Math.min(H * 1.38, W * 1.85);
+    FOCAL = Math.min(H * 1.30, W * 2.25);
   }
   window.addEventListener("resize", resize);
   resize();
@@ -120,8 +126,9 @@
   var GOLD = [255, 208, 122];
   var WARM = [255, 243, 214];
 
-  var TREE_COUNT = 2400;
-  var SNOW_COUNT = 240;
+  var isSmall = Math.min(window.innerWidth, window.innerHeight) < 620;
+  var TREE_COUNT = isSmall ? 1500 : 2400;
+  var SNOW_COUNT = isSmall ? 150 : 240;
 
   var particles = [];
   var snow = [];
@@ -320,19 +327,6 @@
     var ox = W / 2;
     var oy = H * 0.60;
 
-    var groundY = oy - TREE_BOTTOM * (f / CAM_Z);
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    var ggr = ctx.createRadialGradient(ox, groundY, 0, ox, groundY, 300 * zoom);
-    ggr.addColorStop(0, "rgba(90,170,255,0.10)");
-    ggr.addColorStop(0.5, "rgba(60,120,210,0.035)");
-    ggr.addColorStop(1, "rgba(40,90,180,0)");
-    ctx.fillStyle = ggr;
-    ctx.beginPath();
-    ctx.ellipse(ox, groundY, 310 * zoom, 40 * zoom, 0, 0, TAU);
-    ctx.fill();
-    ctx.restore();
-
     var view = [];
     var i, p;
     for (i = 0; i < particles.length; i++) {
@@ -403,10 +397,33 @@
     }
     ctx.restore();
 
-    requestAnimationFrame(frame);
+    lastPaint = performance.now();
   }
 
-  requestAnimationFrame(frame);
+  var lastPaint = 0, rafPending = false;
+
+  function tick(now) {
+    rafPending = false;
+    frame(now);
+    schedule();
+  }
+  function schedule() {
+    if (!rafPending) {
+      rafPending = true;
+      requestAnimationFrame(tick);
+    }
+  }
+
+  frame(performance.now());
+  schedule();
+
+  setInterval(function () {
+    if (performance.now() - lastPaint > 400) frame(performance.now());
+  }, 250);
+
+  window.addEventListener("orientationchange", function () {
+    setTimeout(function () { resize(); frame(performance.now()); }, 220);
+  });
 })();
 </script>
 </body>
