@@ -52,9 +52,21 @@
     color:rgba(235,226,208,.2);pointer-events:none;
     font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
   }
+  #fallback{
+    position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    pointer-events:none;opacity:0;transition:opacity .5s ease;
+  }
+  #fallback.on{opacity:1}
+  #err{
+    position:fixed;left:12px;bottom:12px;max-width:82vw;z-index:9;
+    font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#ffa8a8;
+    background:rgba(0,0,0,.6);padding:6px 9px;border-radius:6px;
+    display:none;white-space:pre-wrap;pointer-events:none;
+  }
   @media (max-width:560px){
     .overlay{top:4.4vh}
     .hint{font-size:10px;letter-spacing:.14em;bottom:16px}
+    .sign{display:none}
   }
 </style>
 </head>
@@ -66,11 +78,47 @@
   <h2>圣 诞 快 乐 · 2026</h2>
 </div>
 <div class="hint">拖动旋转 · 滚轮缩放 · 点击切换 聚合 / 散开</div>
-<div class="sign">v17.6</div>
+<div class="sign">v17.6 · b3</div>
+
+<div id="fallback" aria-hidden="true">
+  <svg width="300" height="420" viewBox="0 0 300 420">
+    <defs>
+      <linearGradient id="tg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#3a8a63"/><stop offset="1" stop-color="#0c3327"/>
+      </linearGradient>
+      <radialGradient id="sg" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="rgba(255,246,214,.95)"/>
+        <stop offset="45%" stop-color="rgba(255,214,130,.35)"/>
+        <stop offset="100%" stop-color="rgba(255,186,90,0)"/>
+      </radialGradient>
+    </defs>
+    <circle cx="150" cy="72" r="62" fill="url(#sg)"/>
+    <path d="M150 34 l7.5 17.4 18.6 1.9 -14 12.9 3.9 18.4 -16-9.6 -16 9.6 3.9-18.4 -14-12.9 18.6-1.9z" fill="#fffbe8"/>
+    <path d="M150 118 L206 232 H94 Z" fill="url(#tg)"/>
+    <path d="M150 152 L232 292 H68 Z" fill="url(#tg)"/>
+    <path d="M150 198 L262 372 H38 Z" fill="url(#tg)"/>
+    <rect x="140" y="366" width="20" height="34" fill="#3a2a1c"/>
+    <circle cx="126" cy="210" r="5" fill="#ffcf6d"/>
+    <circle cx="176" cy="248" r="5" fill="#f65c56"/>
+    <circle cx="108" cy="288" r="4.5" fill="#fffaf0"/>
+    <circle cx="196" cy="322" r="5" fill="#ffcf6d"/>
+    <circle cx="86" cy="352" r="4.5" fill="#f65c56"/>
+    <circle cx="222" cy="356" r="4" fill="#fffaf0"/>
+  </svg>
+</div>
+<div id="err"></div>
 
 <script>
 (function () {
   "use strict";
+
+  window.onerror = function (msg, src, line, col) {
+    var e = document.getElementById("err");
+    if (e) {
+      e.style.display = "block";
+      e.textContent = "脚本错误: " + msg + " @ " + line + ":" + col;
+    }
+  };
 
   var cvs = document.getElementById("stage");
   var ctx = cvs.getContext("2d");
@@ -304,13 +352,7 @@
 
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = 1;
-
-    var bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, "#04060f");
-    bg.addColorStop(0.45, "#070b18");
-    bg.addColorStop(1, "#03050b");
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
+    ctx.clearRect(0, 0, W, H);
 
     if (scatterTimer && now > scatterTimer) { scatterTarget = 0; scatterTimer = 0; }
     scatter += (scatterTarget - scatter) * 0.06;
@@ -424,6 +466,25 @@
   window.addEventListener("orientationchange", function () {
     setTimeout(function () { resize(); frame(performance.now()); }, 220);
   });
+
+  setTimeout(function () {
+    var alive = false;
+    try {
+      var starP3 = (FOCAL * zoom) / CAM_Z;
+      var starY = H * 0.60 - (TREE_TOP + 0.26) * starP3;
+      var ps = ctx.getImageData(Math.floor((W / 2) * DPR), Math.floor(starY * DPR), 1, 1).data;
+      if (ps[3] > 40) alive = true;
+      if (!alive) {
+        for (var a = 0; a < 12; a++) {
+          var gx = (0.30 + 0.40 * ((a % 4) / 3)) * W;
+          var gy = (0.42 + 0.34 * (Math.floor(a / 4) / 2)) * H;
+          var px = ctx.getImageData(Math.floor(gx * DPR), Math.floor(gy * DPR), 1, 1).data;
+          if (px[3] > 4) { alive = true; break; }
+        }
+      }
+    } catch (e) { alive = false; }
+    if (!alive) document.getElementById("fallback").classList.add("on");
+  }, 1500);
 })();
 </script>
 </body>
